@@ -2,9 +2,9 @@
 // Compile: g++ -std=c++23 -Wall -Wextra -Wpedantic expected_vs_exceptions.cpp -o expected_vs_exceptions
 
 #include <charconv>
+#include <exception>
 #include <expected>
 #include <iostream>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -51,13 +51,16 @@ std::expected<int, ParseError> parse_port_expected(std::string_view text) noexce
 }
 
 // Traditional exception-based counterpart (caller cannot see failure mode in signature).
+struct PortParseException final : std::exception {
+    ParseError code;
+    explicit PortParseException(ParseError err) noexcept : code(err) {}
+    const char* what() const noexcept override { return describe(code).data(); }
+};
+
 int parse_port_throwing(std::string_view text) {
     const auto res = parse_port_expected(text);
     if (!res) {
-        if (res.error() == ParseError::OutOfRange) {
-            throw std::out_of_range(std::string(describe(res.error())));
-        }
-        throw std::invalid_argument(std::string(describe(res.error())));
+        throw PortParseException(res.error());
     }
     return *res;
 }
@@ -97,7 +100,8 @@ int main() {
     std::cout << "\n=== Exception counterpart (requires try/catch) ===\n";
     for (const std::string_view input : {"443", "abc"}) {
         try {
-            std::cout << "  \"" << input << "\" -> port " << parse_port_throwing(input) << '\n';
+            const int port = parse_port_throwing(input);
+            std::cout << "  \"" << input << "\" -> port " << port << '\n';
         } catch (const std::exception& ex) {
             std::cout << "  \"" << input << "\" -> caught: " << ex.what() << '\n';
         }
