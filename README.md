@@ -43,7 +43,7 @@ g++ -std=c++23 -Wall -Wextra -Wpedantic -O2 -fsanitize=address,undefined src/exp
 ./build/expected_vs_exceptions
 ```
 
-Swap `gcc`/`g++` with `clang`/`clang++` to verify under Clang.
+Swap `gcc`/`g++` with `clang`/`clang++` to verify under Clang (on Clang 18 with GCC 14 libstdc++, pass `-stdlib=libc++` for C++23 `<expected>` or use Clang 19+).
 
 ## Continuous Integration
 

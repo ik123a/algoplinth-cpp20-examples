@@ -17,12 +17,22 @@ jobs:
           - name: GCC (Linux)
             cc: gcc
             cxx: g++
+            cxx_stdlib: ""
+            install_libcxx: false
           - name: Clang (Linux)
             cc: clang
             cxx: clang++
+            cxx_stdlib: "-stdlib=libc++"
+            install_libcxx: true
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install libc++ for Clang C++23 std::expected support
+        if: ${{ matrix.install_libcxx }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libc++-dev libc++abi-dev
 
       - name: Show compiler versions
         run: |
@@ -35,8 +45,13 @@ jobs:
           set -euo pipefail
           CC="${{ matrix.cc }}"
           CXX="${{ matrix.cxx }}"
+          CXX_STDLIB="${{ matrix.cxx_stdlib }}"
           COMMON_FLAGS=(-Wall -Wextra -Wpedantic -Werror)
           SAN_FLAGS=(-fsanitize=address,undefined -fno-omit-frame-pointer -O1 -g)
+          EXTRA_CXX_FLAGS=()
+          if [[ -n "$CXX_STDLIB" ]]; then
+            EXTRA_CXX_FLAGS+=("$CXX_STDLIB")
+          fi
 
           mkdir -p build/std build/san
 
@@ -56,8 +71,8 @@ jobs:
               std="-std=c++23"
             fi
             echo "=== $std: $name ==="
-            "$CXX" "$std" "${COMMON_FLAGS[@]}" -O2 "$src" -o "build/std/$name"
+            "$CXX" "$std" "${EXTRA_CXX_FLAGS[@]}" "${COMMON_FLAGS[@]}" -O2 "$src" -o "build/std/$name"
             "./build/std/$name"
-            "$CXX" "$std" "${COMMON_FLAGS[@]}" "${SAN_FLAGS[@]}" "$src" -o "build/san/$name"
+            "$CXX" "$std" "${EXTRA_CXX_FLAGS[@]}" "${COMMON_FLAGS[@]}" "${SAN_FLAGS[@]}" "$src" -o "build/san/$name"
             "./build/san/$name"
           done
